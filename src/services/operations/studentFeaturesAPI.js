@@ -1,169 +1,163 @@
 import { toast } from "react-hot-toast";
 import { studentEndpoints } from "../apis";
 import { apiConnector } from "../apiconnector";
-import rzpLogo from "../../assets/Logo/razerPay.jpg"
 import { setPaymentLoading } from "../../slices/courseSlice";
 import { resetCart } from "../../slices/cartSlice";
 
-
-const {COURSE_PAYMENT_API, COURSE_VERIFY_API, SEND_PAYMENT_SUCCESS_EMAIL_API} = studentEndpoints;
+const {
+  COURSE_PAYMENT_API,
+  COURSE_VERIFY_API,
+  SEND_PAYMENT_SUCCESS_EMAIL_API,
+} = studentEndpoints;
 
 function loadScript(src) {
-    return new Promise((resolve) => {
-        const script = document.createElement("script");
-        script.src = src;
+  return new Promise((resolve) => {
+    if (document.querySelector(`script[src="${src}"]`)) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
 
-        script.onload = () => {
-            resolve(true);
-        }
-        script.onerror= () =>{
-            resolve(false);
-        }
-        document.body.appendChild(script);
-    }) 
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
+let isCheckoutInProgress = false;
 
 export async function buyCourse(token, courses, userDetails, navigate, dispatch) {
-    const toastId = toast.loading("Loading...");
-    try{
-        //load the script
-        const res = await loadScript("https://checkout.razorpay.com/v1/checkout.js");
-
-        if(!res) {
-            toast.error("RazorPay SDK failed to load");
-            return;
-        }
-
-        //initiate the order
- const orderResponse = await apiConnector(
-  "POST",
-  COURSE_PAYMENT_API,
-  {
-    courses: Array.isArray(courses) ? courses : [courses],
-  },
-  {
-    Authorization: `Bearer ${token}`,
+  if (isCheckoutInProgress) {
+    return;
   }
-)
+  isCheckoutInProgress = true;
+  const toastId = toast.loading("Initiating payment...");
 
-
-        if (!orderResponse.data.success) {
-            throw new Error(orderResponse.data.message);
-        }
-        console.log("PRINTING orderResponse", orderResponse);
-
-        if (orderResponse.data.isFreeCourse) {
-          toast.success("Successfully enrolled in free course!");
-          navigate("/dashboard/enrolled-courses");
-          dispatch(resetCart());
-          toast.dismiss(toastId);
-          return;
-        }
-
-        if (orderResponse.data.message?.isDemoOrder) {
-          toast.success("Completing course enrollment...");
-          await verifyPayment(
-            {
-              razorpay_order_id: orderResponse.data.message.id,
-              razorpay_payment_id: `pay_demo_${Date.now()}`,
-              razorpay_signature: "demo_signature",
-              courses: Array.isArray(courses) ? courses : [courses],
-            },
-            token,
-            navigate,
-            dispatch
-          );
-          toast.dismiss(toastId);
-          return;
-        }
-
-        //options for real Razorpay
-        const rzpKey =
-          orderResponse.data.keyId ||
-          import.meta.env.VITE_RAZORPAY_KEY ||
-          "rzp_test_RnEagYlvEQOGpy";
-
-        const options = {
-          key: rzpKey,
-          currency: orderResponse.data.message.currency,
-          amount: orderResponse.data.message.amount,
-          order_id: orderResponse.data.message.id,
-          name: "SkillBridge",
-          description: "Thank You for Purchasing the Course",
-          prefill: {
-            name: `${userDetails?.firstName || ""} ${userDetails?.lastName || ""}`.trim(),
-            email: userDetails?.email || "",
-          },
-          handler(response) {
-            sendPaymentSuccessEmail(
-              response,
-              orderResponse.data.message.amount,
-              token
-            );
-            verifyPayment(
-              {
-                ...response,
-                courses: Array.isArray(courses) ? courses : [courses],
-              },
-              token,
-              navigate,
-              dispatch
-            );
-          },
-        };
-
-        const paymentObject = new window.Razorpay(options);
-        paymentObject.open();
-        paymentObject.on("payment.failed", function (response) {
-          toast.error("Payment failed. Please try again.");
-          console.log(response.error);
-        });
-
+  try {
+    const res = await loadScript("https://checkout.razorpay.com/v1/checkout.js");
+    if (!res) {
+      toast.error("Razorpay SDK failed to load. Please check your connection.");
+      return;
     }
- catch (error) {
-  console.log("❌ PAYMENT API ERROR MESSAGE:", error?.response?.data);
-  toast.error(error?.response?.data?.message || "Payment failed");
-}
 
+    const courseIds = Array.isArray(courses) ? courses : [courses];
+
+    const orderResponse = await apiConnector(
+      "POST",
+      COURSE_PAYMENT_API,
+      { courses: courseIds },
+      { Authorization: `Bearer ${token}` }
+    );
+
+    if (!orderResponse?.data?.success) {
+      throw new Error(orderResponse?.data?.message || "Could not initiate payment");
+    }
+
+    if (orderResponse.data.isFreeCourse) {
+      toast.success("Successfully enrolled in free course!");
+      dispatch(resetCart());
+      navigate("/dashboard/enrolled-courses");
+      return;
+    }
+
+    const rzpKey = orderResponse.data.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || import.meta.env.VITE_RAZORPAY_KEY;
+    if (!rzpKey) {
+      throw new Error("Payment gateway key is not configured.");
+    }
+
+    const order = orderResponse.data.message;
+
+    const options = {
+      key: rzpKey,
+      currency: order.currency,
+      amount: order.amount,
+      order_id: order.id,
+      name: "SkillBridge",
+      description: "Thank You for Purchasing the Course",
+      prefill: {
+        name: `${userDetails?.firstName || ""} ${userDetails?.lastName || ""}`.trim(),
+        email: userDetails?.email || "",
+      },
+      handler: async (response) => {
+        const verified = await verifyPayment(
+          {
+            ...response,
+            courses: courseIds,
+          },
+          token,
+          navigate,
+          dispatch
+        );
+        if (verified) {
+          sendPaymentSuccessEmail(response, order.amount, token);
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          toast("Payment cancelled");
+        },
+      },
+    };
+
+    const paymentObject = new window.Razorpay(options);
+    paymentObject.on("payment.failed", function (response) {
+      toast.error(
+        response?.error?.description || "Payment failed. Please try again."
+      );
+    });
+    paymentObject.open();
+  } catch (error) {
+    toast.error(
+      error?.response?.data?.message || error?.message || "Payment failed"
+    );
+  } finally {
     toast.dismiss(toastId);
+    isCheckoutInProgress = false;
+  }
 }
 
 async function sendPaymentSuccessEmail(response, amount, token) {
-    try{
-        await apiConnector("POST", SEND_PAYMENT_SUCCESS_EMAIL_API, {
-            orderId: response.razorpay_order_id,
-            paymentId: response.razorpay_payment_id,
-            amount,
-        },{
-            Authorization: `Bearer ${token}`
-        })
-    }
-    catch(error) {
-        console.log("PAYMENT SUCCESS EMAIL ERROR....", error);
-    }
+  try {
+    await apiConnector(
+      "POST",
+      SEND_PAYMENT_SUCCESS_EMAIL_API,
+      {
+        orderId: response.razorpay_order_id,
+        paymentId: response.razorpay_payment_id,
+        amount,
+      },
+      { Authorization: `Bearer ${token}` }
+    );
+  } catch (error) {
+    console.error("PAYMENT SUCCESS EMAIL ERROR:", error?.message || error);
+  }
 }
 
-//verify payment
 async function verifyPayment(bodyData, token, navigate, dispatch) {
-    const toastId = toast.loading("Verifying Payment....");
-    dispatch(setPaymentLoading(true));
-    try{
-        const response  = await apiConnector("POST", COURSE_VERIFY_API, bodyData, {
-            Authorization:`Bearer ${token}`,
-        })
+  const toastId = toast.loading("Verifying Payment...");
+  dispatch(setPaymentLoading(true));
+  let verified = false;
+  try {
+    const response = await apiConnector("POST", COURSE_VERIFY_API, bodyData, {
+      Authorization: `Bearer ${token}`,
+    });
 
-        if(!response.data.success) {
-            throw new Error(response.data.message);
-        }
-        toast.success("payment Successful, ypou are addded to the course");
-        navigate("/dashboard/enrolled-courses");
-        dispatch(resetCart());
-    }   
-    catch(error) {
-        console.log("PAYMENT VERIFY ERROR....", error);
-        toast.error("Could not verify Payment");
+    if (!response?.data?.success) {
+      throw new Error(response?.data?.message || "Verification failed");
     }
+
+    toast.success("Payment successful! You are enrolled in the course.");
+    dispatch(resetCart());
+    navigate("/dashboard/enrolled-courses");
+    verified = true;
+  } catch (error) {
+    toast.error(
+      error?.response?.data?.message || "Could not verify payment"
+    );
+  } finally {
     toast.dismiss(toastId);
     dispatch(setPaymentLoading(false));
+  }
+  return verified;
 }

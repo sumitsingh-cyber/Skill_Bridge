@@ -6,7 +6,7 @@ const { createSubSection, updateSubSection, deleteSubSection } = require("../con
 
 
 // ================= Middlewares ================= //
-const { auth, isAdmin, isStudent, isInstructor } = require("../middlewares/auth");
+const { auth, isAdmin, isStudent, isInstructor, isInstructorOrAdmin } = require("../middlewares/auth");
 
 // ================= Controllers ================= //
 
@@ -56,7 +56,7 @@ router.put("/updateSection", auth, isInstructor, updateSection);
 router.delete("/deleteSection", auth, isInstructor, deleteSection);
 router.post("/deleteSection", auth, isInstructor, deleteSection);
 router.get("/getInstructorCourses", auth,  isInstructor,  getInstructorCourses);
-router.delete("/deleteCourse/:courseId", auth,  isInstructor, deleteCourse)
+router.delete("/deleteCourse/:courseId", auth, isInstructorOrAdmin, deleteCourse)
 // Edit course
 router.put("/editCourse", auth, isInstructor, editCourse)
 

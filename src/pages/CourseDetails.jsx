@@ -73,11 +73,8 @@ function CourseDetails() {
     )
   }
 
-  // ================= BUY COURSE (FIXED) =================
+  // ================= BUY COURSE =================
   const handleBuyCourse = () => {
-    console.log("🟡 Buy Now clicked")
-    console.log("🟡 Token:", token)
-    console.log("🟡 Course ID:", courseId)
 
     if (!token) {
       setConfirmationModal({

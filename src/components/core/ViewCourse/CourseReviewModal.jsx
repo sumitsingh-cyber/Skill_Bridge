@@ -31,7 +31,7 @@ export default function CourseReviewModal({ setReviewModal }) {
   }
 
   const onSubmit = async (data) => {
-    await createRating(
+    const success = await createRating(
       {
         courseId: courseEntireData._id,
         rating: data.courseRating,
@@ -39,7 +39,9 @@ export default function CourseReviewModal({ setReviewModal }) {
       },
       token
     )
-    setReviewModal(false)
+    if (success) {
+      setReviewModal(false)
+    }
   }
 
   return (
@@ -56,7 +58,7 @@ export default function CourseReviewModal({ setReviewModal }) {
         <div className="p-6">
           <div className="flex items-center justify-center gap-x-4">
             <img
-              src={user?.image}
+              src={user?.image || user?.Image}
               alt={user?.firstName + "profile"}
               className="aspect-square w-[50px] rounded-full object-cover"
             />
@@ -98,6 +100,7 @@ export default function CourseReviewModal({ setReviewModal }) {
             </div>
             <div className="mt-6 flex w-11/12 justify-end gap-x-2">
               <button
+                type="button"
                 onClick={() => setReviewModal(false)}
                 className={`flex cursor-pointer items-center gap-x-2 rounded-md bg-richblack-300 py-[8px] px-[20px] font-semibold text-richblack-900`}
               >

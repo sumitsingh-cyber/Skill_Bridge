@@ -5,18 +5,22 @@ import {
   FiCheckCircle,
   FiClock,
   FiExternalLink,
+  FiTrash2,
 } from "react-icons/fi"
 import { Link } from "react-router-dom"
 import {
   getAllPlatformCourses,
   updatePlatformCourseStatus,
 } from "../../../../services/operations/adminAPI"
+import { deleteCourse } from "../../../../services/operations/courseDetailsAPI"
+import ConfirmationModal from "../../../common/ConfirmationModal"
 
 export default function AllCourses() {
   const [courses, setCourses] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("All")
+  const [confirmationModal, setConfirmationModal] = useState(null)
 
   const fetchCourses = async () => {
     setLoading(true)
@@ -40,6 +44,17 @@ export default function AllCourses() {
           c._id === courseId ? { ...c, status: nextStatus } : c
         )
       )
+    }
+  }
+
+  const handleDeleteCourse = async (courseId) => {
+    try {
+      await deleteCourse(courseId)
+      setCourses((prev) => prev.filter((c) => c._id !== courseId))
+    } catch {
+      // toast handled in deleteCourse
+    } finally {
+      setConfirmationModal(null)
     }
   }
 
@@ -203,18 +218,36 @@ export default function AllCourses() {
                       </span>
                     </td>
 
-                    {/* Action Toggle */}
+                    {/* Action Toggle + Delete */}
                     <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => handleToggleStatus(c._id, c.status)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all active:scale-95 ${
-                          isPublished
-                            ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30"
-                            : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30"
-                        }`}
-                      >
-                        {isPublished ? "Unpublish" : "Publish"}
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => handleToggleStatus(c._id, c.status)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+                            isPublished
+                              ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30"
+                              : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30"
+                          }`}
+                        >
+                          {isPublished ? "Unpublish" : "Publish"}
+                        </button>
+                        <button
+                          onClick={() =>
+                            setConfirmationModal({
+                              text1: "Delete Course?",
+                              text2: `Are you sure you want to permanently delete "${c.courseName}"? This removes all sections and lectures.`,
+                              btn1Text: "Delete",
+                              btn2Text: "Cancel",
+                              btn1Handler: () => handleDeleteCourse(c._id),
+                              btn2Handler: () => setConfirmationModal(null),
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-500/15 hover:text-red-400"
+                          title="Delete Course"
+                        >
+                          <FiTrash2 size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )
@@ -222,6 +255,10 @@ export default function AllCourses() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {confirmationModal && (
+        <ConfirmationModal modalData={confirmationModal} />
       )}
     </div>
   )

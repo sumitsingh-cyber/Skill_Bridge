@@ -6,6 +6,7 @@ export const endpoints = {
   SENDOTP_API: BASE_URL + "/auth/sendotp",
   SIGNUP_API: BASE_URL + "/auth/signup",
   LOGIN_API: BASE_URL + "/auth/login",
+  LOGOUT_API: BASE_URL + "/auth/logout",
   RESETPASSTOKEN_API: BASE_URL + "/auth/reset-password-token",
   RESETPASSWORD_API: BASE_URL + "/auth/reset-password",
 }
@@ -23,6 +24,7 @@ export const studentEndpoints = {
   COURSE_PAYMENT_API: BASE_URL + "/payment/capturePayment",
   COURSE_VERIFY_API: BASE_URL + "/payment/verifyPayment",
   SEND_PAYMENT_SUCCESS_EMAIL_API: BASE_URL + "/payment/sendPaymentSuccessEmail",
+  GET_PURCHASE_HISTORY_API: BASE_URL + "/payment/history",
 }
 
 // COURSE ENDPOINTS
@@ -83,4 +85,34 @@ export const adminEndpoints = {
   UPDATE_COURSE_STATUS_API: BASE_URL + "/admin/course-status",
   CREATE_CATEGORY_API: BASE_URL + "/course/createCategory",
   DELETE_CATEGORY_API: BASE_URL + "/admin/category",
-}
+}
+
+// AI AGENT ENDPOINTS
+export const aiEndpoints = {
+  CHAT_API: BASE_URL + "/ai/chat",
+  CONFIRM_API: BASE_URL + "/ai/confirm",
+  CONVERSATIONS_API: BASE_URL + "/ai/conversations",
+  PLANS_API: BASE_URL + "/ai/plans",
+}
+
+// ADAPTIVE LEARNING & ROADMAP ENDPOINTS
+export const learningEndpoints = {
+  CAREERS_API: BASE_URL + "/learning/careers",
+  ROADMAP_API: BASE_URL + "/learning/roadmap",
+  ASSESSMENT_API: BASE_URL + "/learning/assessment",
+}
+
+// RAG ENDPOINTS
+export const ragEndpoints = {
+  INGEST_API: BASE_URL + "/rag/ingest",
+  SYNC_API: BASE_URL + "/rag/sync",
+  DOCUMENTS_API: BASE_URL + "/rag/documents",
+  QUERY_API: BASE_URL + "/rag/query",
+}
+
+// ANALYTICS & OBSERVABILITY ENDPOINTS
+export const analyticsEndpoints = {
+  INSTRUCTOR_ANALYTICS_API: BASE_URL + "/analytics/instructor",
+  INSTRUCTOR_ANALYTICS_ASK_API: BASE_URL + "/analytics/instructor/ask",
+  OBSERVABILITY_METRICS_API: BASE_URL + "/observability/metrics",
+}

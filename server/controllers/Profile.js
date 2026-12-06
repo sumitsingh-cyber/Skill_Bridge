@@ -1,11 +1,8 @@
-const Schedule = require("node-schedule");
-const bcrypt = require("bcryptjs");
-const mailSender = require("../utils/mailSender");
-const { passwordUpdated } = require("../mail/templates/passwordUpdate");
-
 const Profile = require("../models/Profile");
 const User = require("../models/User");
 const Course = require("../models/Course");
+const CourseProgress = require("../models/CourseProgress");
+const { uploadImageToCloudinary } = require("../utils/imageUploader");
 exports.updateProfile = async (req, res) => {
   try {
     const {
@@ -63,12 +60,19 @@ exports.updateProfile = async (req, res) => {
     } else {
       if (dateOfBirth !== undefined) profileDetails.dateOfBirth = dateOfBirth;
       if (about !== undefined) profileDetails.about = about;
-      if (contactNumber !== undefined) profileDetails.contactNumber = contactNumber;
+      if (contactNumber !== undefined) {
+        profileDetails.contactNumber =
+          contactNumber === "" || contactNumber === null
+            ? null
+            : Number(contactNumber) || profileDetails.contactNumber;
+      }
       if (gender !== undefined) profileDetails.gender = gender;
       await profileDetails.save();
     }
 
-    const updatedUserDetails = await User.findById(id).populate("additionalDetails");
+    const updatedUserDetails = await User.findById(id)
+      .select("-password -token -resetPasswordExpires")
+      .populate("additionalDetails");
 
     return res.status(200).json({
       success: true,
@@ -136,15 +140,21 @@ exports.getUserDetails = async (req, res) => {
     const id = req.user.id;
 
     const userDetails = await User.findById(id)
+      .select("-password -token -resetPasswordExpires")
       .populate("additionalDetails")
       .exec();
 
-    console.log(userDetails);
+    if (!userDetails) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
 
     return res.status(200).json({
       success: true,
       message: "User Data Fetched successfully",
-      data: userDetails,    // 🔥 Add this line
+      data: userDetails,
     });
 
   } catch (error) {
@@ -156,36 +166,82 @@ exports.getUserDetails = async (req, res) => {
   }
 };
 
+const formatDuration = (totalSeconds) => {
+  if (!totalSeconds || totalSeconds <= 0) return "Self-Paced";
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = Math.floor(totalSeconds % 60);
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+};
+
 // get Enrolled Courses
 exports.getEnrolledCourses = async (req, res) => {
   try {
-    const userId = req.user.id
+    const userId = req.user.id;
 
     const courses = await Course.find({
       studentsEnrolled: userId,
     })
-      .populate("instructor")
+      .populate("instructor", "firstName lastName email Image")
       .populate({
         path: "courseContent",
-        model: "Section",          // 👈 FORCE MODEL
+        model: "Section",
         populate: {
           path: "subSection",
-          model: "SubSection",     // 👈 FORCE MODEL
+          model: "SubSection",
         },
       })
+      .lean();
+
+    const progressDocs = await CourseProgress.find({ userId }).lean();
+    const progressByCourse = new Map(
+      progressDocs.map((p) => [String(p.courseID), p.completedVideos || []])
+    );
+
+    const enrichedCourses = courses.map((course) => {
+      let totalSeconds = 0;
+      let totalSubsections = 0;
+
+      for (const section of course.courseContent || []) {
+        for (const sub of section.subSection || []) {
+          totalSubsections += 1;
+          const dur = parseFloat(sub.timeDuration);
+          if (!Number.isNaN(dur) && dur > 0) {
+            totalSeconds += dur;
+          }
+        }
+      }
+
+      const completedVideos = progressByCourse.get(String(course._id)) || [];
+      const progressPercentage =
+        totalSubsections === 0
+          ? 0
+          : Math.min(
+              100,
+              Math.round((completedVideos.length / totalSubsections) * 10000) / 100
+            );
+
+      return {
+        ...course,
+        totalDuration: formatDuration(totalSeconds),
+        progressPercentage,
+      };
+    });
 
     return res.status(200).json({
       success: true,
-      data: courses,
-    })
+      data: enrichedCourses,
+    });
   } catch (error) {
-    console.error("❌ getEnrolledCourses error:", error)
+    console.error("❌ getEnrolledCourses error:", error);
     return res.status(500).json({
       success: false,
       message: error.message,
-    })
+    });
   }
-}
+};
 
 
 
@@ -202,7 +258,20 @@ exports.updateDisplayPicture = async (req, res) => {
       });
     }
 
-    const { uploadImageToCloudinary } = require("../utils/imageUploader");
+    const allowedImageTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
+    if (displayPicture.mimetype && !allowedImageTypes.includes(displayPicture.mimetype.toLowerCase())) {
+      return res.status(400).json({
+        success: false,
+        message: "Only JPEG, PNG, WEBP, and GIF images are allowed",
+      });
+    }
+
+    if (displayPicture.size > 5 * 1024 * 1024) {
+      return res.status(400).json({
+        success: false,
+        message: "Profile image must be 5 MB or smaller",
+      });
+    }
 
     const image = await uploadImageToCloudinary(
       displayPicture,
@@ -215,7 +284,9 @@ exports.updateDisplayPicture = async (req, res) => {
       userId,
       { Image: image.secure_url },
       { new: true }
-    ).populate("additionalDetails");
+    )
+      .select("-password -token -resetPasswordExpires")
+      .populate("additionalDetails");
 
     return res.status(200).json({
       success: true,
@@ -231,47 +302,83 @@ exports.updateDisplayPicture = async (req, res) => {
   }
 };
 
-exports.changePassword = async (req, res) => {
+// Wishlist management
+exports.getWishlist = async (req, res) => {
   try {
-    const userId = req.user.id;
-    const { oldPassword, newPassword } = req.body;
-
-    if (!oldPassword || !newPassword) {
-      return res.status(400).json({
-        success: false,
-        message: "All fields are required",
-      });
-    }
-
-    const user = await User.findById(userId);
-
-    const isMatch = await bcrypt.compare(oldPassword, user.password);
-    if (!isMatch) {
-      return res.status(400).json({
-        success: false,
-        message: "Current password is incorrect",
-      });
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    user.password = hashedPassword;
-    await user.save();
-
-    await mailSender(
-      user.email,
-      "Password Updated Successfully",
-      passwordUpdated(user.email)
-    );
+    const user = await User.findById(req.user.id)
+      .select("wishlist")
+      .populate({
+        path: "wishlist",
+        match: { status: "Published" },
+        populate: [
+          { path: "instructor", select: "firstName lastName Image" },
+          { path: "ratingAndReviews" },
+        ],
+      })
+      .lean();
 
     return res.status(200).json({
       success: true,
-      message: "Password changed successfully",
+      data: user?.wishlist || [],
     });
-
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to change password",
+      message: "Failed to fetch wishlist",
+    });
+  }
+};
+
+exports.addToWishlist = async (req, res) => {
+  try {
+    const { courseId } = req.body;
+    if (!courseId) {
+      return res.status(400).json({ success: false, message: "Course ID is required" });
+    }
+    const course = await Course.findById(courseId);
+    if (!course) {
+      return res.status(404).json({ success: false, message: "Course not found" });
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $addToSet: { wishlist: courseId } },
+      { new: true }
+    ).select("wishlist");
+
+    return res.status(200).json({
+      success: true,
+      message: "Course added to wishlist",
+      data: user.wishlist,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to add course to wishlist",
+    });
+  }
+};
+
+exports.removeFromWishlist = async (req, res) => {
+  try {
+    const { courseId } = req.body;
+    if (!courseId) {
+      return res.status(400).json({ success: false, message: "Course ID is required" });
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $pull: { wishlist: courseId } },
+      { new: true }
+    ).select("wishlist");
+
+    return res.status(200).json({
+      success: true,
+      message: "Course removed from wishlist",
+      data: user.wishlist,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to remove course from wishlist",
     });
   }
 };

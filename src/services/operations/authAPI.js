@@ -9,6 +9,7 @@ const {
   SENDOTP_API,
   SIGNUP_API,
   LOGIN_API,
+  LOGOUT_API,
   RESETPASSTOKEN_API,
   RESETPASSWORD_API,
 } = endpoints;
@@ -27,10 +28,9 @@ export function sendOtp(email, navigate) {
         throw new Error(response.data.message);
       }
 
-      // If email delivery failed, backend returns the OTP directly
       if (response.data.otp) {
         toast.success(
-          `Email unavailable. Your OTP is: ${response.data.otp}`,
+          `Dev mode (email failed) — Your OTP is: ${response.data.otp}`,
           { duration: 15000 }
         );
       } else {
@@ -132,7 +132,12 @@ export function login(email, password, navigate) {
 }
 
 export function logout(navigate) {
-  return (dispatch) => {
+  return async (dispatch) => {
+    try {
+      await apiConnector("POST", LOGOUT_API);
+    } catch {
+      // Ignore network errors on logout; always clear client session
+    }
     dispatch(setToken(null));
     dispatch(setUser(null));
     dispatch(resetCart());
@@ -153,7 +158,14 @@ export function getPasswordResetToken(email, setEmailSent) {
         throw new Error(response.data.message);
       }
 
-      toast.success("Reset Email Sent");
+      if (response.data.resetUrl) {
+        console.info("DEV Password Reset Link:", response.data.resetUrl);
+        toast.success("Dev mode: Reset link logged in browser console", {
+          duration: 10000,
+        });
+      } else {
+        toast.success("Reset Email Sent");
+      }
       setEmailSent(true);
     } catch (error) {
       console.log("RESETPASSTOKEN API ERROR............", error);

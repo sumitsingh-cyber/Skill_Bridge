@@ -56,21 +56,21 @@ function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-50 border-b border-white/10 backdrop-blur-lg transition-all duration-300 ${
+      className={`sticky top-0 z-50 border-b border-gray-800/80 backdrop-blur-xl transition-all duration-300 shadow-lg shadow-black/20 ${
         location.pathname !== "/"
-          ? "bg-gray-900/90 shadow-lg"
-          : "bg-gray-950/80"
+          ? "bg-gray-900/90"
+          : "bg-gray-950/85"
       }`}
     >
-      <div className="mx-auto flex h-14 w-11/12 max-w-maxContent items-center justify-between rounded-xl bg-gray-800/70 px-4 sm:px-6 shadow-md transition-all duration-300 hover:shadow-yellow-500/10">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
 
         {/* Logo */}
-        <Link to="/" aria-label="Home" className="shrink-0">
+        <Link to="/" aria-label="Home" className="shrink-0 flex items-center">
           <img
             src={logo}
-            alt="Logo"
-            width={140}
-            height={28}
+            alt="SkillBridge"
+            width={144}
+            height={30}
             loading="lazy"
             className="transition-transform duration-300 hover:scale-105"
           />
@@ -78,14 +78,14 @@ function Navbar() {
 
         {/* Desktop Navigation */}
         <nav className="hidden md:block">
-          <ul className="flex items-center gap-6 text-sm font-medium text-gray-200">
+          <ul className="flex items-center gap-2 text-sm font-medium text-gray-200">
             {NavbarLinks.map((link) => (
               <li key={link.title} className="relative">
                 {link.title === "Catalog" ? (
                   <div
-                    className={`group flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 transition-all duration-300 hover:bg-gray-700/50 hover:text-yellow-400 ${
+                    className={`group relative flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 transition-all duration-200 hover:bg-gray-800/80 hover:text-yellow-400 ${
                       matchRoute("/catalog/:catalogName")
-                        ? "text-yellow-400"
+                        ? "bg-yellow-400/10 text-yellow-400"
                         : ""
                     }`}
                   >
@@ -93,37 +93,46 @@ function Navbar() {
                     <BsChevronDown className="text-xs transition-transform duration-300 group-hover:rotate-180" />
 
                     {/* Dropdown */}
-                    <div className="invisible absolute left-1/2 top-full z-50 mt-4 w-64 -translate-x-1/2 rounded-xl border border-white/10 bg-gray-900/95 p-4 text-gray-100 opacity-0 shadow-2xl backdrop-blur-xl transition-all duration-300 group-hover:visible group-hover:opacity-100">
-                      {loading ? (
-                        <p className="text-center text-sm text-gray-300">
-                          Loading...
+                    <div className="invisible absolute left-1/2 top-full z-50 pt-3 w-72 -translate-x-1/2 translate-y-2 opacity-0 transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+                      <div className="rounded-2xl border border-gray-800 bg-gray-900/95 p-3 text-gray-100 shadow-2xl shadow-black/50 backdrop-blur-xl">
+                        <p className="px-3 pb-2 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 border-b border-gray-800">
+                          Explore Categories
                         </p>
-                      ) : subLinks.length > 0 ? (
-                        subLinks.map((cat) => (
-                          <Link
-                            key={cat._id}
-                            to={`/catalog/${cat.name
-                              .toLowerCase()
-                              .replace(/\s+/g, "-")}`}
-                            className="group block rounded-lg px-4 py-2 text-sm transition-all duration-300 hover:bg-yellow-400/10 hover:text-yellow-400 hover:pl-6"
-                          >
-                            {cat.name}
-                          </Link>
-                        ))
-                      ) : (
-                        <p className="text-center text-sm text-gray-400">
-                          No categories available
-                        </p>
-                      )}
+                        {loading ? (
+                          <p className="py-3 text-center text-sm text-gray-400">
+                            Loading...
+                          </p>
+                        ) : subLinks.length > 0 ? (
+                          <div className="flex flex-col gap-0.5 max-h-80 overflow-y-auto">
+                            {subLinks.map((cat) => (
+                              <Link
+                                key={cat._id}
+                                to={`/catalog/${cat.name
+                                  .trim()
+                                  .toLowerCase()
+                                  .replace(/\s+/g, "-")}`}
+                                className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-gray-200 transition-all duration-200 hover:bg-yellow-400/10 hover:text-yellow-400 hover:pl-4"
+                              >
+                                <span className="truncate">{cat.name}</span>
+                                <span className="text-xs text-yellow-400/70">→</span>
+                              </Link>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="py-3 text-center text-sm text-gray-400">
+                            No categories available
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ) : (
                   <Link
                     to={link.path}
-                    className={`relative px-1 py-2 transition-all duration-300 after:absolute after:left-0 after:bottom-0 after:h-0.5 after:w-0 after:bg-yellow-400 after:transition-all after:duration-300 hover:text-yellow-400 hover:after:w-full ${
+                    className={`relative rounded-lg px-3.5 py-2 transition-all duration-200 hover:bg-gray-800/80 hover:text-yellow-400 ${
                       matchRoute(link.path)
-                        ? "text-yellow-400 after:w-full"
-                        : ""
+                        ? "bg-yellow-400/10 text-yellow-400 font-semibold"
+                        : "text-gray-200"
                     }`}
                   >
                     {link.title}
@@ -135,12 +144,16 @@ function Navbar() {
         </nav>
 
         {/* Right Actions (Desktop) */}
-        <div className="hidden items-center gap-4 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           {isStudent && (
-            <Link to="/dashboard/cart" className="relative p-1">
-              <AiOutlineShoppingCart className="text-2xl text-gray-200 transition-all duration-300 hover:scale-110 hover:text-yellow-400 hover:drop-shadow-[0_0_8px_rgba(250,204,21,0.6)]" />
+            <Link
+              to="/dashboard/cart"
+              className="relative rounded-lg p-2 text-gray-200 transition-all duration-200 hover:bg-gray-800/80 hover:text-yellow-400"
+              aria-label="Shopping Cart"
+            >
+              <AiOutlineShoppingCart className="text-xl" />
               {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-yellow-400 text-xs font-bold text-gray-900">
+                <span className="absolute -top-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-yellow-400 text-[11px] font-bold text-gray-950 shadow-md shadow-yellow-500/30">
                   {totalItems}
                 </span>
               )}
@@ -150,12 +163,12 @@ function Navbar() {
           {!token ? (
             <>
               <Link to="/login">
-                <button className="rounded-md border border-gray-600 px-4 py-1.5 text-sm font-medium text-gray-200 transition-all duration-300 hover:border-yellow-400 hover:text-yellow-400 hover:shadow-md active:scale-95">
+                <button className="rounded-lg border border-gray-700 bg-gray-900/60 px-4 py-2 text-sm font-medium text-gray-200 transition-all duration-200 hover:border-yellow-400/70 hover:text-yellow-400 active:scale-95">
                   Log in
                 </button>
               </Link>
               <Link to="/signup">
-                <button className="rounded-md bg-yellow-400 px-4 py-1.5 text-sm font-semibold text-gray-900 transition-all duration-300 hover:bg-yellow-300 hover:shadow-[0_0_20px_rgba(250,204,21,0.5)] active:scale-95">
+                <button className="rounded-lg bg-yellow-400 px-4 py-2 text-sm font-semibold text-gray-950 shadow-md shadow-yellow-500/20 transition-all duration-200 hover:bg-yellow-300 hover:shadow-yellow-400/40 active:scale-95">
                   Sign up
                 </button>
               </Link>
@@ -285,7 +298,7 @@ function Navbar() {
                   className="flex items-center gap-3 rounded-xl bg-gray-800/80 p-3 hover:bg-gray-800"
                 >
                   <img
-                    src={user?.image}
+                    src={user?.image || user?.Image}
                     alt={user?.firstName}
                     className="h-10 w-10 rounded-full object-cover"
                   />

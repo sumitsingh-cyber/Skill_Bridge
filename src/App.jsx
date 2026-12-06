@@ -24,6 +24,7 @@ import AdminDashboard from "./components/core/Dashboard/Admin/AdminDashboard"
 import ManageCategories from "./components/core/Dashboard/Admin/ManageCategories"
 import AllUsers from "./components/core/Dashboard/Admin/AllUsers"
 import AllCourses from "./components/core/Dashboard/Admin/AllCourses"
+import LearningRoadmap from "./components/core/Dashboard/LearningRoadmap"
 
 import Catalog from "./pages/catalog.jsx"
 import CourseDetails from "./pages/CourseDetails"
@@ -125,6 +126,16 @@ function App() {
             element={
               userRole === ACCOUNT_TYPE.STUDENT.toLowerCase() ? (
                 <EnrolledCourses />
+              ) : (
+                <MyProfile />
+              )
+            }
+          />
+          <Route
+            path="roadmap"
+            element={
+              userRole === ACCOUNT_TYPE.STUDENT.toLowerCase() ? (
+                <LearningRoadmap />
               ) : (
                 <MyProfile />
               )

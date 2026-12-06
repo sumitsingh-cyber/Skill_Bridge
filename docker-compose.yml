@@ -1,0 +1,25 @@
+version: "3.8"
+
+# Optional local services for SkillBridge AI (Ollama, Judge0, Prometheus).
+# Core MERN + Gemini free-tier app does NOT require Docker to run.
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: skillbridge-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    profiles: ["ai-local"]
+
+  judge0-server:
+    image: judge0/judge0:1.13.1
+    container_name: skillbridge-judge0
+    ports:
+      - "2358:2358"
+    privileged: true
+    profiles: ["coding"]
+
+volumes:
+  ollama_data:

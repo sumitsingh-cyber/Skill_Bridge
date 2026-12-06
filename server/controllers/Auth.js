@@ -9,15 +9,17 @@ const { passwordUpdated } = require("../mail/templates/passwordUpdate");
 require("dotenv").config();
 const { otpTemplate } = require("../mail/templates/emailVerificationTemplate");
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 // ================ SEND OTP ================
 exports.sendOTP = async (req, res) => {
   try {
     const email = req.body.email?.trim().toLowerCase();
 
-    if (!email) {
+    if (!email || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({
         success: false,
-        message: "Email is required",
+        message: "Valid email is required",
       });
     }
 
@@ -50,8 +52,6 @@ exports.sendOTP = async (req, res) => {
 
     const htmlContent = otpTemplate(otp);
 
-    // Send email — graceful fallback: OTP saved, signup can still proceed
-    let emailDelivered = true;
     try {
       await mailSender({
         to: email,
@@ -60,17 +60,18 @@ exports.sendOTP = async (req, res) => {
       });
     } catch (mailError) {
       console.error("Failed to send OTP email:", mailError.message);
-      emailDelivered = false;
-    }
-
-    // If email could not be delivered, still return the OTP in the response
-    // so the user can complete signup (dev/no-email-provider scenario).
-    // In production with a valid email provider this branch is never hit.
-    if (!emailDelivered) {
-      return res.status(200).json({
-        success: true,
-        message: `Email delivery unavailable. Use this OTP to continue: ${otp}`,
-        otp, // only sent when email fails; remove once email provider is configured
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(`[DEV ONLY] OTP for ${email}: ${otp}`);
+        return res.status(200).json({
+          success: true,
+          message: `Email delivery unavailable in dev. Use this OTP: ${otp}`,
+          otp,
+        });
+      }
+      await OTP.deleteMany({ email });
+      return res.status(503).json({
+        success: false,
+        message: "Unable to send verification email right now. Please try again later.",
       });
     }
 
@@ -167,22 +168,28 @@ exports.signUp = async (req, res) => {
     }
 
     // Create profile
+    const parsedContact =
+      contactNumber && !Number.isNaN(Number(contactNumber))
+        ? Number(contactNumber)
+        : null;
+
     const profileDetails = await Profile.create({
       gender: null,
       dateOfBirth: null,
       about: null,
-      contactNumber: null,
+      contactNumber: parsedContact,
     });
 
     const user = await User.create({
-      firstName,
-      lastName,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       email,
       password: hashedPassword,
-      contactNumber,
       accountType: normalizedAccountType,
       additionalDetails: profileDetails._id,
-      Image: `https://api.dicebear.com/5.x/initials/svg?seed=${firstName}%20${lastName}`,
+      Image: `https://api.dicebear.com/5.x/initials/svg?seed=${encodeURIComponent(
+        `${firstName.trim()} ${lastName.trim()}`
+      )}`,
     });
 
     // Invalidate the OTP after successful registration
@@ -257,8 +264,10 @@ exports.login = async (req, res) => {
       expiresIn: "30d",
     });
 
-    user.token = token;
-    user.password = undefined;
+    const userResponse = user.toObject();
+    delete userResponse.password;
+    delete userResponse.token;
+    delete userResponse.resetPasswordExpires;
 
     const cookieOptions = {
       expires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -270,7 +279,7 @@ exports.login = async (req, res) => {
     return res.cookie("Token", token, cookieOptions).status(200).json({
       success: true,
       token,
-      user,
+      user: userResponse,
       message: "Logged in successfully",
     });
 
@@ -338,6 +347,26 @@ exports.changePassword = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to change password",
+    });
+  }
+};
+
+// ================ LOGOUT ================
+exports.logout = async (req, res) => {
+  try {
+    res.clearCookie("Token", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    });
+    return res.status(200).json({
+      success: true,
+      message: "Logged out successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Logout failed",
     });
   }
 };

@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom"
 import { FiMenu, FiX } from "react-icons/fi"
 
 import Sidebar from "../components/core/Dashboard/Sidebar"
+import AIAssistantWidget from "../components/core/AI/AIAssistantWidget"
 
 function Dashboard() {
   const { loading: profileLoading } = useSelector((state) => state.profile)
@@ -44,6 +45,8 @@ function Dashboard() {
         </div>
 
       </main>
+
+      <AIAssistantWidget />
     </div>
   )
 }

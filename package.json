@@ -12,6 +12,7 @@
     "postinstall": "cd server && npm install"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
     "@ramonak/react-progress-bar": "^5.4.0",
     "@reduxjs/toolkit": "^2.11.2",
     "@tailwindcss/vite": "^4.1.18",
@@ -34,13 +35,13 @@
     "nodemailer": "^8.0.7",
     "otp-generator": "^4.0.1",
     "razorpay": "^2.9.6",
-    "resend": "^6.12.3",
     "react": "^19.2.3",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^19.2.3",
     "react-hook-form": "^7.70.0",
     "react-hot-toast": "^2.6.0",
     "react-icons": "^5.5.0",
+    "react-markdown": "^10.1.0",
     "react-otp-input": "^3.1.1",
     "react-rating-stars-component": "^2.2.0",
     "react-redux": "^9.2.0",
@@ -48,6 +49,7 @@
     "react-super-responsive-table": "^6.0.2",
     "react-toastify": "^11.0.5",
     "react-type-animation": "^3.2.0",
+    "resend": "^6.12.3",
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {

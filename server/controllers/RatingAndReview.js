@@ -8,6 +8,28 @@ exports.createRating = async (req, res) => {
         const userId = req.user.id;
         const { rating, review, courseId } = req.body;
 
+        if (!courseId || !mongoose.Types.ObjectId.isValid(courseId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid Course ID is required",
+            });
+        }
+
+        const numericRating = Number(rating);
+        if (Number.isNaN(numericRating) || numericRating < 1 || numericRating > 5) {
+            return res.status(400).json({
+                success: false,
+                message: "Rating must be between 1 and 5",
+            });
+        }
+
+        if (!review || !String(review).trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Review text is required",
+            });
+        }
+
         //check if user enrolled or not 
         const courseDetails = await Course.findOne({
             _id: courseId,
@@ -15,7 +37,7 @@ exports.createRating = async (req, res) => {
         });
 
         if (!courseDetails) {
-            return res.status(400).json({
+            return res.status(403).json({
                 success: false,
                 message: "Student is not enrolled in the course",
             });
@@ -36,15 +58,15 @@ exports.createRating = async (req, res) => {
 
         // Create review
         const newRating = await RatingAndReview.create({
-            rating,
-            review,
+            rating: numericRating,
+            review: String(review).trim(),
             course: courseId,
             user: userId
         });
 
-        // Add rating to course
+        // Add rating to course (schema field is ratingAndReviews)
         await Course.findByIdAndUpdate(courseId, {
-            $push: { ratingAndReview: newRating._id }
+            $push: { ratingAndReviews: newRating._id }
         });
 
         return res.status(200).json({

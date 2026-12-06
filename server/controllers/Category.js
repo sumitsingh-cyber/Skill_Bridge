@@ -69,7 +69,7 @@ exports.categoryPageDetails = async (req, res) => {
         path: "courses",
         match: { status: "Published" },
         populate: [
-          { path: "instructor" },
+          { path: "instructor", select: "firstName lastName Image" },
           { path: "ratingAndReviews" },
         ],
       })
@@ -90,7 +90,7 @@ exports.categoryPageDetails = async (req, res) => {
         path: "courses",
         match: { status: "Published" },
         populate: [
-          { path: "instructor" },
+          { path: "instructor", select: "firstName lastName Image" },
           { path: "ratingAndReviews" },
         ],
       })
@@ -103,7 +103,7 @@ exports.categoryPageDetails = async (req, res) => {
     })
       .sort({ studentsEnrolled: -1 })
       .limit(10)
-      .populate("instructor")
+      .populate("instructor", "firstName lastName Image")
       .populate("ratingAndReviews")
       .exec()
 

@@ -57,6 +57,12 @@ const userSchema = new mongoose.Schema({
       ref: "CourseProgress",
     },
   ],
+  wishlist: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Course",
+    },
+  ],
 });
 
 module.exports = mongoose.model("User", userSchema);

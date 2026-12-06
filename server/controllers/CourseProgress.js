@@ -1,5 +1,6 @@
 const CourseProgress = require("../models/CourseProgress");
 const SubSection = require("../models/SubSection");
+const Course = require("../models/Course");
 const User = require("../models/User");
 
 exports.updateCourseProgress = async (req, res) => {
@@ -12,6 +13,19 @@ exports.updateCourseProgress = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Course ID and SubSection ID are required",
+      });
+    }
+
+    // Verify student is enrolled in the course
+    const enrolledCourse = await Course.findOne({
+      _id: courseId,
+      studentsEnrolled: userId,
+    }).select("_id");
+
+    if (!enrolledCourse) {
+      return res.status(403).json({
+        success: false,
+        message: "You must be enrolled in this course to track progress",
       });
     }
 

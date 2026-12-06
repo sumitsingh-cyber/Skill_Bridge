@@ -26,15 +26,16 @@ exports.resetPasswordToken = async (req, res) => {
       });
     }
 
-    // Generate a cryptographically secure token
+    // Generate a cryptographically secure token and store its SHA-256 hash
     const token = crypto.randomBytes(32).toString("hex");
+    const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
 
-    // Store token and 5-minute expiry
+    // Store hashed token and 15-minute expiry
     await User.findOneAndUpdate(
       { email },
       {
-        token,
-        resetPasswordExpires: new Date(Date.now() + 5 * 60 * 1000),
+        token: hashedToken,
+        resetPasswordExpires: new Date(Date.now() + 15 * 60 * 1000),
       },
       { new: true }
     );
@@ -48,14 +49,34 @@ exports.resetPasswordToken = async (req, res) => {
 
     const resetUrl = `${frontendUrl}/update-password/${token}`;
 
-    await mailSender(
-      email,
-      "SkillBridge — Password Reset Link",
-      `<p>You requested a password reset for your SkillBridge account.</p>
-       <p>Click the link below to reset your password. This link expires in 5 minutes.</p>
-       <a href="${resetUrl}">${resetUrl}</a>
-       <p>If you did not request this, you can safely ignore this email.</p>`
-    );
+    try {
+      await mailSender(
+        email,
+        "SkillBridge — Password Reset Link",
+        `<p>You requested a password reset for your SkillBridge account.</p>
+         <p>Click the link below to reset your password. This link expires in 15 minutes.</p>
+         <a href="${resetUrl}">${resetUrl}</a>
+         <p>If you did not request this, you can safely ignore this email.</p>`
+      );
+    } catch (mailError) {
+      console.error("Failed to send password reset email:", mailError.message);
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(`[DEV ONLY] Password reset URL for ${email}: ${resetUrl}`);
+        return res.status(200).json({
+          success: true,
+          message: "Email delivery unavailable in dev. Use the reset link from console or toast.",
+          resetUrl,
+        });
+      }
+      await User.findByIdAndUpdate(user._id, {
+        token: null,
+        resetPasswordExpires: null,
+      });
+      return res.status(503).json({
+        success: false,
+        message: "Unable to send password reset email right now. Please try again later.",
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -97,8 +118,15 @@ exports.resetPassword = async (req, res) => {
       });
     }
 
-    // Look up user by reset token
-    const userDetails = await User.findOne({ token });
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(String(token))
+      .digest("hex");
+
+    // Look up user by hashed reset token (with fallback for any legacy unhashed token)
+    const userDetails = await User.findOne({
+      $or: [{ token: hashedToken }, { token }],
+    });
 
     if (!userDetails) {
       return res.status(400).json({
@@ -108,7 +136,7 @@ exports.resetPassword = async (req, res) => {
     }
 
     // Check token expiry
-    if (userDetails.resetPasswordExpires < new Date()) {
+    if (!userDetails.resetPasswordExpires || userDetails.resetPasswordExpires < new Date()) {
       return res.status(400).json({
         success: false,
         message: "Reset token has expired. Please request a new password reset link.",
@@ -118,11 +146,11 @@ exports.resetPassword = async (req, res) => {
     // Hash and save new password, then invalidate the reset token
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    await User.findOneAndUpdate(
-      { token },
+    await User.findByIdAndUpdate(
+      userDetails._id,
       {
         password: hashedPassword,
-        token: null,                    // Invalidate — token is single-use
+        token: null, // Invalidate — token is single-use
         resetPasswordExpires: null,
       },
       { new: true }

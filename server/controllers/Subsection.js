@@ -3,51 +3,93 @@ const Section = require("../models/Section");
 const Course = require("../models/Course");
 const { uploadImageToCloudinary } = require("../utils/imageUploader");
 
+const ALLOWED_VIDEO_TYPES = [
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/x-matroska",
+  "video/mpeg",
+  "video/ogg",
+];
+
+const validateVideoFile = (video) => {
+  if (
+    video.mimetype &&
+    !ALLOWED_VIDEO_TYPES.includes(video.mimetype.toLowerCase())
+  ) {
+    return "Unsupported video format. Please upload MP4, WebM, MOV, or MKV.";
+  }
+  if (video.size > 100 * 1024 * 1024) {
+    return "Video file must be 100 MB or smaller.";
+  }
+  return null;
+};
+
+const verifyCourseOwnership = async (courseId, user) => {
+  const course = await Course.findById(courseId);
+  if (!course) {
+    return { error: { status: 404, message: "Course not found" } };
+  }
+  if (
+    course.instructor.toString() !== user.id &&
+    user.accountType !== "Admin"
+  ) {
+    return {
+      error: { status: 403, message: "Not authorized to modify this course" },
+    };
+  }
+  return { course };
+};
+
 // ================= CREATE SUBSECTION =================
 exports.createSubSection = async (req, res) => {
   try {
-    // 🔍 Debug (keep while testing)
-    console.log("BODY:", req.body);
-    console.log("FILES:", req.files);
-
     const { sectionId, courseId, title, timeDuration, description } = req.body;
     const video = req.files?.video;
 
-    // ✅ Validation
-    if (
-      !sectionId ||
-      !courseId ||
-      !title ||
-      !timeDuration ||
-      !description ||
-      !video
-    ) {
+    if (!sectionId || !courseId || !title || !description || !video) {
       return res.status(400).json({
         success: false,
         message: "All fields are required",
       });
     }
 
-    // ✅ Upload video
+    const { error } = await verifyCourseOwnership(courseId, req.user);
+    if (error) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    const videoErr = validateVideoFile(video);
+    if (videoErr) {
+      return res.status(400).json({ success: false, message: videoErr });
+    }
+
     const uploadDetails = await uploadImageToCloudinary(
       video,
       process.env.FOLDER_NAME
     );
 
-    // ✅ Create SubSection
+    const resolvedDuration =
+      timeDuration && String(timeDuration).trim()
+        ? String(timeDuration).trim()
+        : uploadDetails.duration
+        ? String(Math.round(uploadDetails.duration))
+        : "0";
+
     const subSection = await SubSection.create({
-      title,
-      timeDuration,
+      title: title.trim(),
+      timeDuration: resolvedDuration,
       description,
       videoUrl: uploadDetails.secure_url,
     });
 
-    // ✅ Push subsection into section
     await Section.findByIdAndUpdate(sectionId, {
       $push: { subSection: subSection._id },
     });
 
-    // ✅ RETURN FULL UPDATED COURSE (CRITICAL FOR NEXT BUTTON)
     const updatedCourse = await Course.findById(courseId).populate({
       path: "courseContent",
       populate: { path: "subSection" },
@@ -86,17 +128,47 @@ exports.updateSubSection = async (req, res) => {
       });
     }
 
+    const { error } = await verifyCourseOwnership(courseId, req.user);
+    if (error) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     const updateData = {};
-    if (title) updateData.title = title;
+    if (title) updateData.title = title.trim();
     if (description) updateData.description = description;
-    if (timeDuration) updateData.timeDuration = timeDuration;
+    if (timeDuration) updateData.timeDuration = String(timeDuration).trim();
 
-    // update subsection
-    await SubSection.findByIdAndUpdate(subSectionId, updateData, {
-      new: true,
-    });
+    if (req.files?.video) {
+      const video = req.files.video;
+      const videoErr = validateVideoFile(video);
+      if (videoErr) {
+        return res.status(400).json({ success: false, message: videoErr });
+      }
+      const uploadDetails = await uploadImageToCloudinary(
+        video,
+        process.env.FOLDER_NAME
+      );
+      updateData.videoUrl = uploadDetails.secure_url;
+      if (!timeDuration && uploadDetails.duration) {
+        updateData.timeDuration = String(Math.round(uploadDetails.duration));
+      }
+    }
 
-    // ✅ return full updated course
+    const updatedSub = await SubSection.findByIdAndUpdate(
+      subSectionId,
+      updateData,
+      { new: true }
+    );
+    if (!updatedSub) {
+      return res.status(404).json({
+        success: false,
+        message: "SubSection not found",
+      });
+    }
+
     const updatedCourse = await Course.findById(courseId).populate({
       path: "courseContent",
       populate: { path: "subSection" },
@@ -127,15 +199,20 @@ exports.deleteSubSection = async (req, res) => {
       });
     }
 
-    // remove subsection reference from section
+    const { error } = await verifyCourseOwnership(courseId, req.user);
+    if (error) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     await Section.findByIdAndUpdate(sectionId, {
       $pull: { subSection: subSectionId },
     });
 
-    // delete subsection
     await SubSection.findByIdAndDelete(subSectionId);
 
-    // ✅ return full updated course
     const updatedCourse = await Course.findById(courseId).populate({
       path: "courseContent",
       populate: { path: "subSection" },

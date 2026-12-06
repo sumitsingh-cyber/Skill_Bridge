@@ -22,6 +22,11 @@ export default function MyCourses() {
       }
     }
     fetchCourses()
+    const onSync = (e) => {
+      if (e.detail?.includes("instructorCourses")) fetchCourses()
+    }
+    window.addEventListener("skillbridge:sync", onSync)
+    return () => window.removeEventListener("skillbridge:sync", onSync)
   }, [token])
 
   return (

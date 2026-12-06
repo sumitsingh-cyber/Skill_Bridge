@@ -35,11 +35,12 @@ export function getUserDetails(token, navigate) {
 
       const userData = response.data.data
 
-      const userImage = userData.image
-        ? userData.image
-        : `https://api.dicebear.com/5.x/initials/svg?seed=${userData.firstName} ${userData.lastName}`
+      const userImage =
+        userData.Image ||
+        userData.image ||
+        `https://api.dicebear.com/5.x/initials/svg?seed=${userData.firstName} ${userData.lastName}`
 
-      dispatch(setUser({ ...userData, image: userImage }))
+      dispatch(setUser({ ...userData, image: userImage, Image: userImage }))
     } catch (error) {
       console.log("GET_USER_DETAILS API ERROR 👉", error)
       dispatch(logout(navigate))

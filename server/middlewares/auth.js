@@ -53,10 +53,22 @@ exports.auth = async (req, res, next) => {
       });
     }
 
-    req.user = decoded;
-    // Normalise _id / id for downstream controller consistency
-    if (decoded.id && !req.user._id) req.user._id = decoded.id;
-    if (decoded._id && !req.user.id) req.user.id = decoded._id;
+    const dbUser = await User.findById(decoded.id || decoded._id).select(
+      "_id email accountType"
+    );
+    if (!dbUser) {
+      return res.status(401).json({
+        success: false,
+        message: "User account no longer exists. Please log in again.",
+      });
+    }
+
+    req.user = {
+      id: dbUser._id.toString(),
+      _id: dbUser._id,
+      email: dbUser.email,
+      accountType: dbUser.accountType,
+    };
 
     next();
   } catch (error) {
@@ -68,19 +80,18 @@ exports.auth = async (req, res, next) => {
   }
 };
 
-// ================ IS STUDENT ================
-exports.isStudent = async (req, res, next) => {
+const requireRole = (expectedRole, label) => async (req, res, next) => {
   try {
     let role = req.user?.accountType?.toLowerCase();
     if (!role && req.user?.id) {
-      const dbUser = await User.findById(req.user.id);
+      const dbUser = await User.findById(req.user.id).select("accountType");
       role = dbUser?.accountType?.toLowerCase();
     }
 
-    if (role !== "student") {
+    if (role !== expectedRole) {
       return res.status(403).json({
         success: false,
-        message: "Access forbidden: Student access only",
+        message: `Access forbidden: ${label} access only`,
       });
     }
     next();
@@ -92,43 +103,21 @@ exports.isStudent = async (req, res, next) => {
   }
 };
 
-// ================ IS INSTRUCTOR ================
-exports.isInstructor = async (req, res, next) => {
+exports.isStudent = requireRole("student", "Student");
+exports.isInstructor = requireRole("instructor", "Instructor");
+exports.isAdmin = requireRole("admin", "Admin");
+
+exports.isInstructorOrAdmin = async (req, res, next) => {
   try {
     let role = req.user?.accountType?.toLowerCase();
     if (!role && req.user?.id) {
-      const dbUser = await User.findById(req.user.id);
+      const dbUser = await User.findById(req.user.id).select("accountType");
       role = dbUser?.accountType?.toLowerCase();
     }
-
-    if (role !== "instructor") {
+    if (role !== "instructor" && role !== "admin") {
       return res.status(403).json({
         success: false,
-        message: "Access forbidden: Instructor access only",
-      });
-    }
-    next();
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "User role cannot be verified",
-    });
-  }
-};
-
-// ================ IS ADMIN ================
-exports.isAdmin = async (req, res, next) => {
-  try {
-    let role = req.user?.accountType?.toLowerCase();
-    if (!role && req.user?.id) {
-      const dbUser = await User.findById(req.user.id);
-      role = dbUser?.accountType?.toLowerCase();
-    }
-
-    if (role !== "admin") {
-      return res.status(403).json({
-        success: false,
-        message: "Access forbidden: Admin access only",
+        message: "Access forbidden: Instructor or Admin access only",
       });
     }
     next();

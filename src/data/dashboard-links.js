@@ -42,6 +42,13 @@ export const sidebarLinks = [
     icon: "VscHistory",
   },
   {
+    id: 11,
+    name: "Career Roadmap",
+    path: "/dashboard/roadmap",
+    type: ACCOUNT_TYPE.STUDENT,
+    icon: "VscCompass",
+  },
+  {
     id: 7,
     name: "Admin Dashboard",
     path: "/dashboard/admin",

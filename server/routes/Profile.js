@@ -9,9 +9,12 @@ const {
   getUserDetails,
   getEnrolledCourses,
   updateDisplayPicture,
-  changePassword,
   getInstructorDashboard,
+  getWishlist,
+  addToWishlist,
+  removeFromWishlist,
 } = require("../controllers/Profile");
+const { changePassword } = require("../controllers/Auth");
 
 // Profile routes
 router.get("/getUserDetails", auth, getUserDetails);
@@ -21,6 +24,9 @@ router.post("/changepassword", auth, changePassword);
 router.delete("/deleteAccount", auth, deleteAccount);
 router.delete("/deleteaccount", auth, deleteAccount);
 router.get("/getEnrolledCourses", auth, getEnrolledCourses);
+router.get("/wishlist", auth, getWishlist);
+router.post("/wishlist/add", auth, addToWishlist);
+router.post("/wishlist/remove", auth, removeFromWishlist);
 
 // Instructor dashboard
 router.get(
